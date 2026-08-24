@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  RESIDENT
+  ADMIN
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ComplaintPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id           String             @id @default(cuid())
+  name         String
+  email        String             @unique
+  passwordHash String
+  role         UserRole           @default(RESIDENT)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  complaints   Complaint[]
+  histories    ComplaintHistory[] @relation("HistoryActor")
+  notices      Notice[]           @relation("NoticeCreator")
+
+  @@index([role])
+}
+
+model Complaint {
+  id          String              @id @default(cuid())
+  residentId  String
+  category    String
+  description String              @db.VarChar(1000)
+  photoUrl    String?
+  photoPublicId String?
+  priority    ComplaintPriority   @default(LOW)
+  status      ComplaintStatus     @default(OPEN)
+  isOverdue   Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  resolvedAt  DateTime?
+  resident    User                @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  history     ComplaintHistory[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([createdAt])
+  @@index([residentId])
+  @@index([isOverdue])
+}
+
+model ComplaintHistory {
+  id                String          @id @default(cuid())
+  complaintId       String
+  status            ComplaintStatus
+  previousStatus    ComplaintStatus?
+  actorId           String
+  note              String?
+  createdAt         DateTime        @default(now())
+  complaint         Complaint       @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  actor             User            @relation("HistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([complaintId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model Notice {
+  id          String   @id @default(cuid())
+  title       String
+  content     String   @db.VarChar(2000)
+  isImportant Boolean  @default(false)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdBy   User     @relation("NoticeCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([isImportant])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
